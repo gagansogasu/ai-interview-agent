@@ -1,0 +1,23 @@
+Role Summary:
+We are looking for a Junior Python Developer to help build internal automation tools and lightweight APIs that support our data operations teams.
+
+Responsibilities:
+- Collaborate with senior engineers to implement RESTful API endpoints.
+- Build data processing scripts and scheduled jobs.
+- Write unit tests and contribute to code reviews.
+- Monitor application logs and help troubleshoot production issues.
+
+Required Skills:
+- Solid understanding of Python 3 and virtual environments.
+- Experience with FastAPI or Flask.
+- Familiarity with SQL databases (PostgreSQL/MySQL).
+- Git workflow knowledge.
+
+Good-to-Have Skills:
+- Exposure to Docker containers.
+- Basic knowledge of AWS (Lambda, S3).
+- Understanding of CI/CD pipelines.
+
+Experience Level:
+- 1–2 years of professional development experience or equivalent internships.
+

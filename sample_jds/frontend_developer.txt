@@ -1,0 +1,23 @@
+Role Summary:
+Seeking a Frontend Developer to deliver intuitive, high-performance web experiences for our SaaS analytics dashboard.
+
+Responsibilities:
+- Translate Figma designs into responsive React components.
+- Integrate frontend features with REST/GraphQL APIs.
+- Optimize bundle size and page load performance.
+- Write component/unit tests and document UI patterns.
+
+Required Skills:
+- 3+ years building SPAs with React/TypeScript.
+- Strong grasp of HTML5, CSS3, and modern styling frameworks (Tailwind/Styled Components).
+- State management experience (RTK Query, Zustand, or similar).
+- Familiarity with accessibility standards (WCAG) and browser debugging tools.
+
+Good-to-Have Skills:
+- Experience with data visualization libraries (Recharts, D3).
+- Knowledge of micro-frontend architecture.
+- Exposure to Cypress or Playwright for end-to-end testing.
+
+Experience Level:
+- Mid-level (3–5 years) frontend engineering experience in product teams.
+
