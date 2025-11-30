@@ -1,8 +1,8 @@
-openai
+google-generativeai
 langchain
- streamlit
+streamlit
 chromadb
 python-dotenv
- pydantic
+pydantic
 pandas
 

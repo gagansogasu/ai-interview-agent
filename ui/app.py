@@ -1,3 +1,35 @@
+import sys
+import os
+# Add project root to Python path
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
+# Load environment variables from .env file
+from dotenv import load_dotenv, find_dotenv
+
+# Try to find .env file, starting from project root
+env_path = os.path.join(project_root, ".env")
+if os.path.exists(env_path):
+    load_dotenv(env_path, override=True)
+else:
+    # Fallback: try to find .env file automatically
+    env_file = find_dotenv()
+    if env_file:
+        load_dotenv(env_file, override=True)
+    else:
+        # Last resort: try loading from project root without checking
+        load_dotenv(os.path.join(project_root, ".env"), override=True)
+
+# Fallback: If still not loaded, try reading .env file directly
+if not os.environ.get("GEMINI_API_KEY") and os.path.exists(env_path):
+    with open(env_path, "r") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ[key.strip()] = value.strip()
+
 import streamlit as st
 from agents.jd_analyzer import JDAnalyzer
 from agents.interview_planner import InterviewPlanner
@@ -50,12 +82,26 @@ def build_report_text(rec: dict) -> str:
 
     return "\n".join(lines)
 
-jd_agent = JDAnalyzer("prompts/jd_analyzer_prompt.txt")
-planner = InterviewPlanner("prompts/interview_planner_prompt.txt")
-tech_eval = TechEval("prompts/technical_eval_prompt.txt")
-comm_eval = CommEval("prompts/communication_eval_prompt.txt")
-cult_eval = CultEval("prompts/culture_eval_prompt.txt")
-reporter = ReportGenerator()
+
+def get_agents():
+    """Lazy initialization of agents - now using mock/default responses, no API needed."""
+    try:
+        prompts_dir = os.path.join(project_root, "prompts")
+        return {
+            "jd_agent": JDAnalyzer(os.path.join(prompts_dir, "jd_analyzer_prompt.txt")),
+            "planner": InterviewPlanner(os.path.join(prompts_dir, "interview_planner_prompt.txt")),
+            "tech_eval": TechEval(os.path.join(prompts_dir, "technical_eval_prompt.txt")),
+            "comm_eval": CommEval(os.path.join(prompts_dir, "communication_eval_prompt.txt")),
+            "cult_eval": CultEval(os.path.join(prompts_dir, "culture_eval_prompt.txt")),
+            "reporter": ReportGenerator(),
+            "store": Storage(),
+        }
+    except Exception as e:
+        # If initialization fails, return None instead of crashing
+        return None
+
+
+# Initialize storage (doesn't require API key)
 store = Storage()
 
 st.set_page_config(page_title="AI Interview Agent", layout="wide")
@@ -92,11 +138,11 @@ with tab_hr_create:
     )
 
     if sample_role == "Junior Python Developer":
-        sample_path = "sample_jds/junior_python_developer.txt"
+        sample_path = os.path.join(project_root, "sample_jds", "junior_python_developer.txt")
         with open(sample_path, "r") as f:
             st.session_state.sample_jd_text = f.read()
     elif sample_role == "Frontend Developer":
-        sample_path = "sample_jds/frontend_developer.txt"
+        sample_path = os.path.join(project_root, "sample_jds", "frontend_developer.txt")
         with open(sample_path, "r") as f:
             st.session_state.sample_jd_text = f.read()
     else:
@@ -105,26 +151,40 @@ with tab_hr_create:
     jd_text = st.text_area("Paste Job Description", value=st.session_state.sample_jd_text)
 
     if st.button("Analyze JD"):
-        with st.spinner("Analyzing JD..."):
-            summary = jd_agent.analyze(jd_text)
-            st.session_state.jd_summary = summary
-        st.success("JD Analyzed!")
-        st.subheader("JD Summary")
-        st.json(summary)
+        agents = get_agents()
+        if agents is None:
+            st.error("Failed to initialize agents. Please check the application.")
+        else:
+            try:
+                with st.spinner("Analyzing JD..."):
+                    summary = agents["jd_agent"].analyze(jd_text)
+                    st.session_state.jd_summary = summary
+                st.success("JD Analyzed!")
+                st.subheader("JD Summary")
+                st.json(summary)
+            except Exception as e:
+                st.error(f"Error: {str(e)}")
 
     if st.session_state.jd_summary:
         if st.button("Generate Interview Plan"):
-            jd_json = json.loads(st.session_state.jd_summary)
-            competencies = jd_json.get("competencies", [])
+            agents = get_agents()
+            if agents is None:
+                st.error("Failed to initialize agents. Please check the application.")
+            else:
+                try:
+                    jd_json = json.loads(st.session_state.jd_summary)
+                    competencies = jd_json.get("competencies", [])
 
-            with st.spinner("Creating interview plan..."):
-                plan = planner.generate_plan(competencies)
-                st.session_state.questions = json.loads(plan)
-                st.session_state.interview_ready = True
+                    with st.spinner("Creating interview plan..."):
+                        plan = agents["planner"].generate_plan(competencies)
+                        st.session_state.questions = json.loads(plan)
+                        st.session_state.interview_ready = True
 
-            st.success("Interview Plan Generated!")
-            st.subheader("Generated Questions")
-            st.json(st.session_state.questions)
+                    st.success("Interview Plan Generated!")
+                    st.subheader("Generated Questions")
+                    st.json(st.session_state.questions)
+                except Exception as e:
+                    st.error(f"Error: {str(e)}")
 
     if st.button("Reset Interview Setup"):
         st.session_state.questions = []
@@ -160,36 +220,44 @@ with tab_candidate:
         else:
             st.success("Interview Completed! Submitting for evaluation...")
 
-            record = {
-                "candidate": name,
-                "email": email,
-                "jd_summary": st.session_state.jd_summary,
-                "questions": st.session_state.questions,
-                "answers": st.session_state.answers,
-            }
+            agents = get_agents()
+            if agents is None:
+                st.error("Failed to initialize agents. Please check the application.")
+                st.stop()
+            else:
+                try:
+                    record = {
+                        "candidate": name,
+                        "email": email,
+                        "jd_summary": st.session_state.jd_summary,
+                        "questions": st.session_state.questions,
+                        "answers": st.session_state.answers,
+                    }
 
-            tech_out = tech_eval.evaluate(st.session_state.answers)
-            comm_out = comm_eval.evaluate(st.session_state.answers)
-            cult_out = cult_eval.evaluate(st.session_state.answers)
+                    tech_out = agents["tech_eval"].evaluate(st.session_state.answers)
+                    comm_out = agents["comm_eval"].evaluate(st.session_state.answers)
+                    cult_out = agents["cult_eval"].evaluate(st.session_state.answers)
 
-            report = reporter.combine(
-                json.loads(tech_out),
-                json.loads(comm_out),
-                json.loads(cult_out),
-            )
+                    report = agents["reporter"].combine(
+                        json.loads(tech_out),
+                        json.loads(comm_out),
+                        json.loads(cult_out),
+                    )
 
-            record["evaluation"] = report
-            record["interview_id"] = str(uuid.uuid4())
-            store.save_interview(record)
+                    record["evaluation"] = report
+                    record["interview_id"] = str(uuid.uuid4())
+                    store.save_interview(record)
 
-            # reset for next interview
-            st.session_state.current_q = 0
-            st.session_state.answers = []
+                    # reset for next interview
+                    st.session_state.current_q = 0
+                    st.session_state.answers = []
 
-            st.subheader("Your Interview Has Been Submitted!")
-            st.write("Interview ID:", record["interview_id"])
-            st.write("HR will now see a complete evaluation report.")
-            st.balloons()
+                    st.subheader("Your Interview Has Been Submitted!")
+                    st.write("Interview ID:", record["interview_id"])
+                    st.write("HR will now see a complete evaluation report.")
+                    st.balloons()
+                except Exception as e:
+                    st.error(f"Error during evaluation: {str(e)}")
 
 
 with tab_reports:
